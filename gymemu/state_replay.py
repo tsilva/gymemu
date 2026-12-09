@@ -253,6 +253,7 @@ class StateReplay(ReplayPlayer):
     """Every prediction consumes recorded state/action, including after a false stop."""
 
     history_editable = False
+    difference_mode = "absolute"
 
     def __init__(self, model, decoder, config, device, episode, frames):
         self.model, self.decoder = model.eval(), decoder.eval()
@@ -294,6 +295,7 @@ class StateReplay(ReplayPlayer):
         self.state_exact = None
         self.predicted_terminal = None
         self.target_terminal = None
+        self.predicted_state = None
         self.target = self.windows.frames.get(self.episode.source_frames[0])
         self.input_stack = self.target[None].clone()
 
@@ -308,6 +310,7 @@ class StateReplay(ReplayPlayer):
         if prediction.shape != (1, 118) or not torch.isfinite(prediction).all():
             raise ValueError("Dynamics returned an invalid state")
         self.predicted_terminal = bool(prediction[0, 117])
+        self.predicted_state = prediction[0].float().cpu().clone()
         self.target_terminal = bool(self.episode.terminal[index])
         self.state_exact = (
             None
@@ -334,3 +337,46 @@ class StateReplay(ReplayPlayer):
         self.steps += 1
         if self.finished:
             self.continuous = False
+
+    @property
+    def state_comparison(self):
+        """A small, aligned state summary for the current recorded transition."""
+        if not self.has_prediction:
+            return {"step": None, "action": None, "rows": [], "state_exact": None}
+
+        rows = []
+
+        def add(label, recorded, predicted):
+            recorded, predicted = float(recorded), float(predicted)
+            rows.append(
+                {
+                    "field": label,
+                    "recorded": recorded,
+                    "predicted": predicted,
+                    "match": recorded == predicted,
+                    "delta": predicted - recorded,
+                }
+            )
+
+        if not self.target_terminal and not self.predicted_terminal:
+            target = self.episode.targets[self.steps - 1]
+            prediction = self.predicted_state
+            add("Ball x", target[0], prediction[0])
+            add("Ball y", target[1], prediction[1])
+            add("Paddle x", target[116], prediction[116])
+            add("Bricks remaining", target[4:112].sum(), prediction[4:112].sum())
+        rows.append(
+            {
+                "field": "Life loss",
+                "recorded": self.target_terminal,
+                "predicted": self.predicted_terminal,
+                "match": self.target_terminal == self.predicted_terminal,
+                "delta": None,
+            }
+        )
+        return {
+            "step": int(self.episode.recorded_steps[self.steps - 1]),
+            "action": self.recorded_action,
+            "rows": rows,
+            "state_exact": self.state_exact,
+        }

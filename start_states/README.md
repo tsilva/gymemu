@@ -36,3 +36,7 @@ geometry, history length, action vocabulary, and required action history. Matchi
 game names are required for named lookup; matching dataset revisions are not, allowing
 compatible models trained on different revisions to use the same debug inputs.
 The original dataset revision remains part of each snapshot's provenance.
+
+## License
+
+[MIT License](../LICENSE).

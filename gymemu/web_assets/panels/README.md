@@ -58,3 +58,7 @@ Run `pnpm test:web` from the repository root. Python serves the committed Svelte
 build from `gymemu/web_assets/dist/`; source changes need `pnpm build:web`. GridStack 12.6.0
 is the checked-in Gradlab vendor asset, not a runtime CDN dependency. See the
 adjacent Gradlab license and third-party notices for copied assets.
+
+## License
+
+[MIT License](../../../LICENSE).

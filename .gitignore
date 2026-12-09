@@ -28,3 +28,10 @@ latest.tmp
 
 # macOS metadata
 .DS_Store
+
+# Private repository captures and migration evidence
+/INBOX.md
+/.local/repo-inbox/
+
+# Private working notes and preservation receipts
+/.internal/

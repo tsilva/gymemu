@@ -4,6 +4,11 @@ Checked 2026-09-13 against the dataset's actual native provider, version **0.5.1
 source commit `f06b9c81f4d717fd32782c5d877bb79a9042d266`, and dataset commit
 `b8091d248295eb5135011dd9b943c75f4a7d50be`.
 
+The [state-model research notes](state-model-research.md) consolidate the later
+component and frameskip-1 experiments through 2026-09-23. Compiled on 2026-10-27,
+they preserve recorded findings and an unexecuted brick-collision audit proposal;
+their model selections are historical research decisions.
+
 ## What the simulator requires
 
 Two distinct position observations are the basic lower bound for estimating velocity

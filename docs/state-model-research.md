@@ -1,6 +1,123 @@
-# Learned state-model status
+# Learned state-model research notes
 
-Updated 2026-09-22. This includes isolated predictors and partially combined
+## Research scope and provenance
+
+Compiled 2026-10-27 from the **Train Dynamics Model** and **Train Dynamics
+Model (2)** conversations, saved experiment records, and the checkout reviewed
+that day. The latest research results covered here are from 2026-09-23; the
+documentation review ran no training or evaluation.
+
+These notes preserve experiment conditions, recorded results, checkpoint
+identities, limitations, and proposals. Model selections and open questions
+belong to their recorded experiment dates; later sections may supersede earlier
+component choices. Artifact paths are historical references whose availability
+must be checked before use. The notes do not establish a live project status or
+an instruction to resume a particular experiment.
+
+## 2026-09-23: frameskip-1 dynamics and controller experiments
+
+The latest approach covered by the reviewed experiments was the
+**frameskip-1 shared residual MLP** with 3,347,635
+parameters, width 512, and six residual blocks, composed with the separately
+trained state-to-RGB decoder. It predicts compact state and feeds that state back;
+rendered images are display outputs, not the dynamics memory. The older
+specialized container and frameskip-2 results remain historical comparisons.
+
+Those experiments targeted faithful simulation until the first life loss.
+Serving, respawn and full-game life management were outside that scope. All
+eligible lives can contribute training segments; stopping each simulation at a life loss does
+not mean keeping only the first life in each recorded episode. Initialization
+uses a complete recorded state. A learned observation-to-state initializer was
+proposed earlier but is not implemented by this state-model work.
+
+### Recorded checkpoint identities and validation results
+
+| Validation measure | Published fs1 | Longer-trained parent | Local controller candidate |
+| --- | ---: | ---: | ---: |
+| Exact one-step next-state accuracy | 99.60559% | 99.65846% | 99.66947% |
+| Entirely exact 64-frame windows | 80.94% | 83.71% | 83.41% |
+| Entirely exact 256-frame windows | 51.83% | 55.49% | 55.69% |
+| Wrong next brick layouts / 943,528 nonterminal targets | 1,346 | 1,185 | 1,162 |
+| Controller stress errors / 65,536 | 52 | 64 | 16 |
+| Illegal charge outputs in controller stress set | 32 | 32 | 7 |
+
+One-step evaluation uses 943,949 validation transitions; field errors use 943,528
+nonterminal targets. Rollout percentages use fixed sampled roots with
+horizon-specific denominators, recorded actions and predicted-state feedback.
+Overlapping windows are not independent trials. The small 256-frame gain is not
+a significance claim; the controller candidate regresses on shorter windows and
+some scripted interactions. It is not a replacement for the public reference.
+The test split remains reserved. [Full comparison and selection
+limitations](training.md#recorded-initialization-and-controller-fine-tuning).
+
+- Public reference: [gymemu-breakout-unified-dynamics-fs1 at
+  0de847b](https://huggingface.co/tsilva/gymemu-breakout-unified-dynamics-fs1/commit/0de847b1a306b50669debded82794fd491c6bb1a).
+  Local checkpoint: `runs/unified-state-fs1-20260922/best.pt`.
+- Longer-trained parent: `runs/unified-state-fs1-continue-20260922/best.pt`;
+  SHA-256 `411c4624695578aa1a72b304fb0f530f178df202d7c0cf85a28080db6af50023`.
+- Controller candidate: `runs/controller-repair-20260923/candidate.pt`;
+  SHA-256 `09bb5df6f46ced6e0df2cc2ce286cc4d11b15a5afafa6c2bdc7278ed00b66b3f`.
+  `best.pt` in that directory is the separate update-2,000 one-step selection;
+  it is not the update-4,000 controller candidate. Its packaged player export is
+  `runs/controller-repair-20260923/player/`.
+- The candidate's playback configuration pins the same published decoder and
+  dataset as `configs/state_playback.yaml`. The dataset is
+  `tsilva/gradlab-breakout-c6d579da` at revision
+  `5f6e0ca8c28e2fc27aeda3ead04851a1f8a45a77`, split ID
+  `bb52cc995e2817362e3c68be0ff82f1d9cfdec87d7edb8c7d9ea2929d3d5b800`:
+  800/100/100 train/validation/test episodes, balanced by brick progress then
+  return. Do not mix these results with earlier dataset revisions or frameskip-2
+  denominators. See [split preparation](training.md#frameskip-1-split-preparation).
+
+The experiment record gives this local playback command:
+
+```sh
+uv run gymemu play-state --config logs/controller-repair-20260923/playback.yaml --autoregressive
+```
+
+The comparison kept the public playback weights unchanged. Recorded
+initialization fixed an inconsistent synthetic start; it did not eliminate every
+learned controller error. The decoder is geometry-conditioned and trained from
+recorded state, not an image encoder that discovers that state. Its recorded-state
+reconstruction results do not certify rendering on every predicted state.
+
+### Unexecuted proposal: missed brick-break audit
+
+The final main-chat answer explicitly said missed brick breaks were **not yet
+specifically fixed**. It proposed the following audit; neither reviewed chat
+reported executing it. These steps describe the proposed protocol:
+
+1. Use the frozen validation split to identify real removal transitions and
+   nearby no-removal controls, retaining episode/step, cell, ball state and
+   contact memory. Keep the reserved test out of diagnosis and fitting.
+2. Run independent one-step predictions from recorded states. Count missed
+   removals, false removals and wrong-cell removals separately. The layout-error
+   counts above do not identify those categories yet.
+3. Render the recorded next state and the predicted next state at the same target
+   step. Compare their brick-region pixels with the recorded successor image.
+   This separates state-transition failures, decoder failures and display timing.
+4. Repeat with predicted-state feedback and locate the **first divergence** in
+   ball position/velocity, contact memory or brick state. Attribute later missed
+   collisions to that first error instead of counting every symptom separately.
+
+The proposed outputs were an error-count table, first-divergent-field breakdown
+and representative aligned images, using the existing
+[first-error tooling](training.md#first-errors-in-full-state-rollouts). The earlier
+audit covered a different, frameskip-2 container and did not execute this proposed
+collision audit. The protocol limited native simulation to an offline diagnostic
+oracle on states it could initialize coherently, kept learned inference separate
+from native game rules, and excluded validation examples from fitting.
+
+Training-only hard-example mining mixed with ordinary examples, learned
+position/velocity consistency, and valid off-distribution supervision were
+suggested follow-ups, conditional on the audit. The proposal called for controller
+and long-rollout regression checks and separate local selection and publication
+decisions. These notes report no execution or authorization of dataset changes,
+new training, compute spend, or publication.
+
+## Historical component results
+
+The following table was updated 2026-09-22. It includes isolated predictors and partially combined
 state-transition models. Full recursive emulation remains incomplete.
 Validation selects checkpoints; reserved-test results are
 identified explicitly. Results from different targets and input contracts are
@@ -18,7 +135,7 @@ is established. MLP means a fully connected neural network.
 | Full next horizontal velocity, near paddle | Frozen direction × learned speed; 329,747 total parameters, 154,372 trained in this stage | Same nine current inputs; no new fields or action/history inputs | **99.9342% validation paddle accuracy**; **99.7242% fresh-test paddle accuracy**, 9 errors / 3,263. Across all 15,346 fresh-test approaches: **99.9348%**, 10 errors. |
 | Full-game horizontal velocity, older probe | 195→128→128→8, SiLU; cross-entropy over eight signed velocities; train-only irrelevant-brick augmentation | Current ball/paddle state excluding paddle velocity, charge, prior hit count, fractional y, brick-contact memory, 108 brick cells; relative x encoding | Older full-game one-step probe: **99.6659% validation overall**, but **85.4510% on paddle hits**. Historical baseline; superseded for full-game vx by the routed model below. |
 | Upper-field horizontal acceleration | Shared 13→64→64 ReLU network per brick; occupancy-masked max pooling, then 70→128→2; 14,402 trainable parameters | Ball x, RAM y, vx, vy, fractional y, brick-contact memory, 108 brick cells, fixed layout geometry; current y ≤ 100 and incoming speed < 2 | **47 / 48 actual speed increases caught (97.9167% recall)** on the newest fresh test, with **3 false increases** across 11,197 eligible sources; 94% precision. No additional recorded inputs. |
-| Full-game horizontal velocity, current | Previous routed vx predictor frozen, plus the spatial acceleration head; 386,781 total parameters | Existing 118-value current-state contract; source-only routing; no event-label inputs | **99.9966% validation**, 3 errors / 88,590. **99.9913% newest fresh test**, 16 / 184,160, compared with 57 for the previous model on the same episodes. Brick events: 2 / 4,966 errors; paddle events: 6 / 3,269, unchanged. One-step vx, not recursive simulation. |
+| Full-game horizontal velocity, routed predictor | Previous routed vx predictor frozen, plus the spatial acceleration head; 386,781 total parameters | Existing 118-value current-state contract; source-only routing; no event-label inputs | **99.9966% validation**, 3 errors / 88,590. **99.9913% newest fresh test**, 16 / 184,160, compared with 57 for the previous model on the same episodes. Brick events: 2 / 4,966 errors; paddle events: 6 / 3,269, unchanged. One-step vx, not recursive simulation. |
 | Next ball x | 22 displacement classes, cross-entropy. Shared 13→64→64 cell encoder; upper head 135→128→128→22; paddle 97→256→256→256→22; remaining field 31→128→128→22. ReLU; 227,586 fitted parameters plus frozen velocity parent | Existing 118 current-state values; spatial upper-field and paddle geometry; remaining-field head uses current x and vx. No successor velocity inputs | **99.9966% validation**, 3 / 88,590 errors. **99.9888% fresh test**, 21 / 187,251; MAE **0.000283 px**. Paddle events: 12 / 3,251 errors; brick events: 3 / 5,122. One-step position. |
 | Next RAM ball y together with fractional y | 19 displacement classes for the combined coordinate, cross-entropy. Shared 13→64→64 cell encoder; upper head 135→128→128→19; paddle 97→256→256→256→19; flight 1→32→19. ReLU; 203,673 fitted parameters plus frozen velocity parent | Same current-state contract; y includes the supplied fractional eighth-pixel component. Flight uses current vy; no successor velocity inputs | **100% validation**, 0 / 88,590 in both seeds. **99.9963% fresh-test combined-y accuracy**, 7 / 187,251; MAE **0.000156 px**. Integer y: 7 errors; fractional component: 3 errors (**99.9984%**). Fraction labels derive from audited replay. |
 | Next vertical velocity, vy | Eight-class cross-entropy. Upper field: shared 13→64→64 cell encoder, max pooling, 135→128→128→8. Paddle: 97→256→256→256→8. Flight: 1→32→8. All ReLU; horizontal parent frozen; 199,064 fitted vertical parameters | Existing 118 current-state values; upper head uses ball state, fractional y, contact memory and bricks; paddle head uses the nine paddle-geometry inputs plus explicit charge encoding; flight uses current vy | **99.9989% validation**, 1 / 88,590 errors. **99.9929% fresh test**, 13 / 182,441 errors. Actual velocity changes: **10,437 / 10,441 correct**; paddle: 1 / 3,335 errors; brick: 3 / 4,895; ceiling: 0 / 2,211. One-step prediction; current hidden state still supplied. |
@@ -61,21 +178,21 @@ not a claim for other frame skips or other state targets. Auxiliary paddle label
 use native-rule supervision, but model inference calls no native controller or
 collision rules. The source dataset was not modified for these experiments.
 
-## Auxiliary state and remaining updates
+## Auxiliary-state findings from the component experiments
 
-| Value | Current handling |
+| Value | Handling in the recorded experiments |
 | --- | --- |
-| Fractional ball y | Current input and supervision reconstructed by native replay. Its next value is now learned jointly with y: 3 fractional errors / 187,251 fresh transitions. Now fed back jointly with y and vy in the paired experiment below; full-state feedback remains untested. |
+| Fractional ball y | Current input and supervision reconstructed by native replay. Its next value was learned jointly with y: 3 fractional errors / 187,251 fresh transitions. Fed back jointly with y and vy in the paired experiment below; full-state feedback was untested at that stage. |
 | Prior paddle-hit count | Current state and labels reconstructed and checked against native replay. Its capped next value is now predicted by a learned hit detector. One reused-test false increment affects four feedback transitions. |
-| Brick-contact memory | Current value and labels reconstructed by native replay. Its next value is now learned with zero validation and reused-test errors, including contact-only feedback. Full-state feedback remains untested. |
+| Brick-contact memory | Current value and labels reconstructed by native replay. Its next value was learned with zero validation and reused-test errors, including contact-only feedback. Full-state feedback was untested at that stage. |
 | Paddle measurement, repeat and held-input fields | Reconstructed and present in the controller-annotated dataset. The closed x/charge paddle state does not require separate predictions of these fields under the audited reset and two-frame action contract. |
 | Paddle velocity | Removed from the new dynamics input/output contract. Historical models and dataset columns retain it. |
 | Lives, serve and respawn | Outside the current simulation scope. Each life ends at ball loss; later lives remain separate training segments. |
 
-Horizontal speed and direction are now combined and integrated across the full
+At that stage, horizontal speed and direction were combined across the full
 field in a saved model, with a learned spatial head correcting most missed
-brick-triggered speed increases. Remaining work includes rare ball-state errors,
-full-state integration, and wall refills. Learned predictors now cover termination, both positions,
+brick-triggered speed increases. Remaining work included rare ball-state errors,
+full-state integration, and wall refills. Learned predictors covered termination, both positions,
 including fractional y, both velocities, brick layout, contact memory, capped
 hit count, and paddle width. The brick model preserves the y/velocity parent,
 and the separate x model remains unchanged.
@@ -96,7 +213,7 @@ and [brick layout](history.md#2026-09-18-coherent-brick-layout-prediction).
 
 
 The near-paddle test rows above use the same speed-stage set of 64 fresh held-out
-episodes. The current full-game and upper-field acceleration rows use a different, subsequently reserved set
+episodes. The routed full-game and upper-field acceleration rows use a different, subsequently reserved set
 of 64 episodes; its subgroup counts must not be mixed with the speed-stage set. This differs from the earlier direction-only test of 15,069 approaches,
 whose results remain in the history. On the new set, frozen direction has three errors,
 learned speed has eight, and their combination has ten, including one overlap.
@@ -122,7 +239,7 @@ that finite test do not establish perfect recursive or wall-refill behavior.
 
 The contact-memory experiment reuses the brick-layout test's 16 episodes and
 preserves the 64 untouched episodes. It does not provide a new fresh-test score.
-Both geometry seeds reach zero validation errors; select seed 2026 by the
+Both geometry seeds reach zero validation errors; seed 2026 was selected by the
 predeclared name tie-break. With contact alone fed back, every contact and brick
 layout stays exact on the reused test. The frozen ball predictors retain 15
 jointly incorrect transitions, giving 99.9668% joint accuracy for contact,
@@ -173,7 +290,7 @@ A later collision-displacement refinement was **not promoted**. It repaired
 22 of 23 fitting-set y errors and improved development 128-step failures from
 357 to 89, while retaining exact original validation. However, reused-test joint
 errors rose from 3 to 4 and failed 128-step windows rose from 224 to 352.
-The earlier `vertical-pair-20260919/coupling-s2026` checkpoint remains current.
+The earlier `vertical-pair-20260919/coupling-s2026` checkpoint was retained.
 The refinement's 256 development episodes were withheld from the new heads,
 but had been used to train the frozen parents; their gains were not fresh-test
 evidence. See [the rejected refinement](history.md#2026-09-19-collision-displacement-refinement-rejected-after-held-out-evaluation).
@@ -182,8 +299,8 @@ An explicit two-native-frame collision-timing model was also **not promoted**.
 It predicts a joint velocity pair and derives y displacement from their sum.
 With a calibrated frozen-position prior, development becomes exact, but reused
 test joint errors rise from 3 to 4 and failed 128-step windows from 224 to 352;
-mean endpoint y error rises from 1.5996 to 2.7291 pixels. The current checkpoint
-and table remain unchanged. The development split has the same frozen-parent
+mean endpoint y error rises from 1.5996 to 2.7291 pixels. The reference checkpoint
+and table stayed unchanged. The development split has the same frozen-parent
 training overlap as the preceding refinement. See
 [the rejected timing experiment](history.md#2026-09-19-explicit-collision-timing-rejected-after-held-out-evaluation).
 
@@ -193,7 +310,7 @@ preserving 64 untouched final-test episodes. On 1,152,531 nonterminal developmen
 transitions, the unchanged pair makes 78 y errors, 68 vy errors, and 99 joint
 errors, or **99.9914% exact one-step joint accuracy**. These previously inspected
 episodes now serve development explicitly. This is neither a fresh-test score
-nor a rollout improvement; the current checkpoint remains unchanged. See
+nor a rollout improvement; the reference checkpoint stayed unchanged. See
 [the split and baseline](training.md#vertical-development-split-with-untrained-episodes).
 
 On 2026-09-21, joint vertical feedback across this development set produces
@@ -201,7 +318,7 @@ On 2026-09-21, joint vertical feedback across this development set produces
 The targeted factorized paddle candidate lowers failures to 7,055, or 99.3113%
 exact, and mean endpoint y error from 1.5756 to 0.9690 pixels. However, it
 introduces one original-validation timing error, affecting 98 validation
-128-step windows. It is **not promoted**; the current-model table stays unchanged.
+128-step windows. It was **not promoted**; the reference table stayed unchanged.
 No identical paddle inputs with conflicting targets were found across 536,838
 fitting/development examples. All 64 final-test episodes remain untouched. See
 [the feedback experiment](training.md#development-vertical-feedback-and-factorized-paddle-outcomes).
@@ -211,7 +328,7 @@ Adding eight explicit paddle-edge distances to the factorized predictor gives
 This is a small further gain over its 7,055-window, 0.9690-pixel control. Both
 models still make 85 development one-step errors and the same single original-
 validation timing error. The edge-feature candidate is also **not promoted**;
-the current reference and 64 untouched final-test episodes remain unchanged.
+the experiment's reference and 64 untouched final-test episodes remained unchanged.
 See [the controlled feature experiment](training.md#paddle-edge-feature-experiment).
 
 A matched comparison with `tsilva/gradlab-breakout-6127e81d` improves this paddle
@@ -221,8 +338,8 @@ development paddle sources and from 73.5 to 16 on 17,074 new-validation sources.
 The 50/50 mixture averages 11 and 19 errors. New-only retains one old-validation
 timing error in each seed; mixed seed 91 has zero and seed 2026 has one. This tests
 training data for the existing branch with identical pretrained dependencies,
-not the whole emulator. No model is promoted before post-error drift checks;
-the current-model table remains unchanged. Both final-test target sets remain
+not the whole emulator. No model was promoted before post-error drift checks;
+the reference table stayed unchanged. Both final-test target sets remain
 reserved. See [the dataset comparison](training.md#checkpoint-trajectory-dataset-comparison).
 
 Upper-screen continuation on the new dataset shows a tradeoff. With the improved
@@ -267,7 +384,7 @@ replaced. See [the horizontal experiment](training.md#horizontal-pair-on-new-che
 
 ## Four-variable ball-state merge
 
-The next merge combines the horizontal independent pair and vertical pair into
+The four-variable merge combined the horizontal independent pair and vertical pair into
 one `ball_motion` checkpoint with simultaneous x, combined y, vx and vy outputs.
 The initial composition exactly reproduces both parents on all 205,075 new-
 validation transitions. Joint continuation seed 91 reduces 129 errors to 123,
@@ -277,9 +394,9 @@ from x 1.8691 / y 7.2169 to x **1.6682** / y **6.3050** pixels. Individual head
 errors are 71 x, 31 y, 50 vx and 30 vy. Some heads regress slightly, and rare
 large drift remains; this is an integration result, not perfect simulation.
 
-Use `runs/ball-motion-20260922/candidate.pt` for the next merge, copied from the
+The selected artifact was `runs/ball-motion-20260922/candidate.pt`, copied from the
 fixed final seed-91 continuation. Seed 2026 slightly worsens y drift and stays
-diagnostic. Parent files and the historical reference remain unchanged. The subsequent merge adds brick
+diagnostic. Parent files and the historical reference remain unchanged. The subsequent experiment added brick
 layout. Non-ball fields and reference life boundaries
 are still supplied; final-test targets remain reserved. See
 [the merge record](training.md#four-variable-ball-state-merge).
@@ -296,9 +413,9 @@ with mean endpoint errors x 1.7137 / y 6.6627 pixels. Other state and reference
 life boundaries remain supplied; wall refills remain unsupported.
 
 Two joint continuations reduce ball errors to 121/122 but increase layout errors
-to 46/50 and joint errors to 164/169, with worse recursive results. Keep the
-original composition as `runs/ball-bricks-20260922/candidate.pt` and continue the
-merge sequence without additional tuning. The following merge adds brick-contact memory. No dataset changes or final-test reads. See
+to 46/50 and joint errors to 164/169, with worse recursive results. The original
+composition was retained as `runs/ball-bricks-20260922/candidate.pt` without
+additional tuning. The following experiment added brick-contact memory. No dataset changes or final-test reads. See
 [the merge record](training.md#ball-and-brick-layout-merge).
 
 
@@ -313,20 +430,20 @@ Coupled 128-step feedback gives **92.2644%** entirely
 exact windows, with x/y endpoint MAE 1.7578/7.2773 pixels.
 
 The selected checkpoint is `runs/ball-bricks-contact-20260922/candidate.pt`.
-Both joint continuations regress accuracy, so retain the original composition.
+Both joint continuations regress accuracy; the original composition was retained.
 The merge is complete; further tuning stays deferred. Both seeds reproduce the
 prior ball/layout continuation weights exactly: adding contact loss did not
 cause the existing brick regression.
 
 The migrated revision preserves the old train/validation values and assignments.
 No dataset writes or final-test reads. Paddle state, hit count and reference life
-boundaries remain supplied. The following merge adds prior paddle-hit count. See
+boundaries remain supplied. The following experiment added prior paddle-hit count. See
 [the experiment](training.md#ball-bricks-and-contact-merge-on-migrated-data).
 
 
 ## Paddle-hit count container merge
 
-Selected **initial composition** as `runs/ball-bricks-contact-count-20260922/candidate.pt`. Neither continuation meets the predeclared gate, so retain the initial composition. Both tuned runs improve one-step and exact-window accuracy but increase x endpoint MAE from 1.813656 to 1.815813 pixels, endpoint ball errors from 12,320 to 12,381, and layout errors from 6,609 to 6,611. This is a small trade-off, not a uniform regression.
+Selected **initial composition** as `runs/ball-bricks-contact-count-20260922/candidate.pt`. Neither continuation meets the predeclared gate, so the initial composition was retained. Both tuned runs improve one-step and exact-window accuracy but increase x endpoint MAE from 1.813656 to 1.815813 pixels, endpoint ball errors from 12,320 to 12,381, and layout errors from 6,609 to 6,611. This is a small trade-off, not a uniform regression.
 It predicts ball state, all 108 bricks, contact and capped hit count together.
 On 205,075 validation transitions, combined accuracy is **99.9171%** with
 170 errors; count accuracy is **99.9834%** with 34 errors.
@@ -337,7 +454,7 @@ Only the new count classifier was tuned. Existing ball, layout and contact
 predictions remain unchanged. Joint feedback reaches **91.5089%** entirely
 exact128 windows; mean endpoint x/y error is 1.8137/7.4769 pixels.
 Paddle x, width, charge and life boundaries still come from the reference data.
-No dataset changes or final-test reads. The following integration adds paddle width. See
+No dataset changes or final-test reads. The following experiment added paddle width. See
 [the full record](training.md#paddle-hit-count-added-to-the-transition-container).
 
 
@@ -353,7 +470,7 @@ Joint feedback gives **91.5089%** completely exact128 windows and
 713 endpoint width mismatches. The latter can follow earlier
 ball divergence. Mean endpoint x/y error is 1.8137/7.4769 pixels.
 Paddle x, charge and life boundaries remain supplied. Dataset unchanged, final-test
-targets unread. The following integration adds paddle charge with action input. See
+targets unread. The following experiment added paddle charge with action input. See
 [the full record](training.md#paddle-width-added-to-the-transition-container).
 
 
@@ -365,7 +482,7 @@ charge accuracy is **100.0000%**; combined accuracy stays **99.9171%**.
 With charge fed back, **91.5089%** of 128-step windows are entirely exact,
 with 0 endpoint charge errors. Current actions, paddle x and
 reference life boundaries are supplied. Dataset unchanged; final-test targets
-unread. The following integration adds paddle position. See
+unread. The following experiment added paddle position. See
 [the full record](training.md#paddle-charge-added-to-the-transition-container).
 
 
@@ -378,7 +495,7 @@ combined accuracy is **99.9005%**. Entirely exact128 windows:
 position errors: 43; charge errors: 0.
 Recorded actions and reference life boundaries remain supplied; terminal
 transitions are excluded. Dataset unchanged; final-test targets unread.
-The following integration adds life-loss termination. See
+The following experiment added life-loss termination. See
 [the full record](training.md#paddle-position-added-to-the-transition-container).
 
 
@@ -398,7 +515,7 @@ segments. Missed deaths are censored at the recorded boundary.
 An offline audit of 217,487 source rows evaluated during selected full-segment inference finds **zero disagreements** between the neural stop flag and the native bottom-boundary timing rule applied to the same predicted inputs. Recorded-action full-segment timing failures therefore arise from earlier state-trajectory divergence in this evaluation. Native rules only audit the predictions; they never alter model outputs.
 
 Dataset unchanged; final-test targets unread. The first-error analysis below
-identifies the next training priorities.
+identified proposed training priorities for that container.
 See [the full record](training.md#life-loss-termination-added-to-the-transition-container).
 
 ## First-error diagnosis of the complete container
@@ -419,18 +536,19 @@ Training already contains identical paddle-position inputs for 13/14 first-error
 cases, with 417 consistent matching labels. A scan of all 134,341 training
 paddle-region transitions finds 58 ball errors, 255 count errors and 19 paddle
 position errors; counts overlap. Vertical y/vy have zero training errors in that
-region but still fail on validation. Prioritize training-only mining for horizontal
-ball/count/position, retaining ordinary examples and near-collision cases to test
-generalization. Do not assume replaying existing mistakes alone fixes vertical
-bounce timing. Dataset and final-test partition remain untouched. See
+region but still fail on validation. The diagnosis proposed training-only mining
+for horizontal ball/count/position, retaining ordinary examples and near-collision
+cases to test generalization. Replaying existing mistakes alone was not
+established as a fix for vertical bounce timing. Dataset and final-test partition
+remain untouched. See
 [the diagnosis](training.md#first-errors-in-full-state-rollouts).
 
 
 ## Separate unified MLP benchmark
 
-Train one shared residual MLP from scratch for 20 uniformly shuffled epochs.
+One shared residual MLP was trained from scratch for 20 uniformly shuffled epochs.
 Every training row is used once per epoch, with no error mining or oversampling.
-Select epoch 20 as `runs/unified-state-mlp-20260922/best.pt`. The container stays
+Epoch 20 was selected as `runs/unified-state-mlp-20260922/best.pt`. The container stays
 unchanged.
 
 | Measure | Container | Shared MLP |

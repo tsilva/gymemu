@@ -5,12 +5,14 @@ import { bindTimelineRange } from './chart-range.js';
 import { METRICS } from './panels/telemetry.js';
 import { mountPlaybackControls } from './playback-settings.js';
 import { setSvgUseHref } from './panels/shared.js';
+import { mountStateComparison } from './state-comparison.js';
 
 const $ = selector => document.querySelector(selector);
 const token = new URLSearchParams(location.hash.slice(1)).get('token') || sessionStorage.getItem('gymemu-token');
 if (token) sessionStorage.setItem('gymemu-token', token);
 const windowId = location.pathname === '/workspace/stats' ? 'stats' : 'main';
 const isPlayer = windowId === 'main', writer = crypto.randomUUID();
+const renderStateComparison = isPlayer ? mountStateComparison($('#dashboard')) : () => {};
 const desktopId = new URLSearchParams(location.search).get('desktop');
 window.name = `gymemu-${windowId}-${location.host}`;
 document.body.classList.toggle('stats-window', !isPlayer);
@@ -219,6 +221,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden) blur();});
 window.addEventListener('pagehide',()=>{if(saveTimer) persist(true);active=false;workspaceChannel?.close();if(isPlayer) fetch('/api/command',{method:'POST',headers,body:JSON.stringify({type:'pause'}),keepalive:true}).catch(()=>{});});
 setInterval(()=>{if(isPlayer && active && !document.hidden) request('/api/command',{method:'POST',body:JSON.stringify({type:'heartbeat'})}).catch(()=>{});},400);
 function chrome(s) {
+  renderStateComparison(s);
   $('#checkpoint').textContent=s.checkpoint_label || s.checkpoint.split('/').slice(-2).join('/');$('#checkpoint').title=s.checkpoint;
   const modes = s.available_modes?.length ? s.available_modes : [s.mode];
   const labels = {'teacher-forcing':'Teacher forcing','autoregressive':'Autoregressive','reconstruction':'Reconstruction'};

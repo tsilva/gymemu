@@ -14,27 +14,28 @@ def profile(tmp_path, monkeypatch):
     path = tmp_path / "r2.toml"
     path.write_text(
         'endpoint_url = "https://account.r2.cloudflarestorage.com"\n'
-        '[keychain]\naccount = "gymemu"\naccess_key_id = "gymemu-access"\n'
-        'secret_access_key = "gymemu-secret"\n'
+        '[infisical.access_key_id]\nproject_id = "11111111-1111-4111-8111-111111111111"\n'
+        'secret_name = "ACCESS_KEY_ID"\n'
+        '[infisical.secret_access_key]\nproject_id = "11111111-1111-4111-8111-111111111111"\n'
+        'secret_name = "SECRET_ACCESS_KEY"\n'
     )
     path.chmod(0o600)
     monkeypatch.setenv("GYMEMU_R2_CONFIG", str(path))
-    monkeypatch.setattr("gymemu.credentials.sys.platform", "darwin")
     return path
 
 
-def test_profile_loads_named_keychain_credentials(profile, monkeypatch):
+def test_profile_loads_named_infisical_credentials(profile, monkeypatch):
     calls = []
 
     def lookup(args, **kwargs):
         calls.append(args)
         return SimpleNamespace(returncode=0, stdout=f"value-{args[3]}\n")
 
-    monkeypatch.setattr("gymemu.credentials.subprocess.run", lookup)
+    monkeypatch.setattr("gymemu.secret_reference.subprocess.run", lookup)
     values = r2_credentials()
     assert values["ENDPOINT_URL"] == "https://account.r2.cloudflarestorage.com"
-    assert values["ACCESS_KEY_ID"] == "value-gymemu-access"
-    assert values["SECRET_ACCESS_KEY"] == "value-gymemu-secret"
+    assert values["ACCESS_KEY_ID"] == "value-ACCESS_KEY_ID"
+    assert values["SECRET_ACCESS_KEY"] == "value-SECRET_ACCESS_KEY"
     assert len(calls) == 2
 
 
@@ -48,11 +49,11 @@ def test_partial_environment_does_not_mix_with_profile(profile, monkeypatch):
     }
 
 
-def test_missing_keychain_entry_has_no_secret_in_error(profile, monkeypatch):
+def test_missing_infisical_entry_has_no_secret_in_error(profile, monkeypatch):
     monkeypatch.setattr(
-        "gymemu.credentials.subprocess.run",
+        "gymemu.secret_reference.subprocess.run",
         lambda *args, **kwargs: SimpleNamespace(returncode=1, stdout="must-not-be-disclosed"),
     )
-    with pytest.raises(ValueError, match="access_key_id is unavailable") as error:
+    with pytest.raises(ValueError, match="Infisical access failed") as error:
         r2_credentials()
     assert "must-not-be-disclosed" not in str(error.value)

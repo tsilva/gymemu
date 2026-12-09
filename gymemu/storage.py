@@ -8,7 +8,12 @@ from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
 
-from gymemu.credentials import CREDENTIAL_PREFIX, PUBLIC_CREDENTIAL_PREFIX, r2_credentials
+from gymemu.credentials import (
+    CREDENTIAL_PREFIX,
+    PUBLIC_CREDENTIAL_PREFIX,
+    external_r2_origin,
+    r2_credentials,
+)
 
 ARTIFACTS = (
     "run.json",
@@ -66,7 +71,7 @@ def r2_client(*, public=False):
     if missing:
         raise ValueError("R2 uploads require environment variables: " + ", ".join(missing))
     endpoint = urlparse(values["ENDPOINT_URL"])
-    if (
+    if os.environ.get("GYMEMU_R2_TRANSPORT") != "external-s3" and (
         endpoint.scheme != "https"
         or not endpoint.hostname
         or not endpoint.hostname.endswith(".r2.cloudflarestorage.com")
@@ -108,6 +113,17 @@ def _write_json(path, value):
     temporary.replace(path)
 
 
+def _checksum_metadata_matches(head, digest):
+    # HTTP intermediaries may change header casing. Botocore preserves the
+    # suffix casing of x-amz-meta-* in its Metadata mapping.
+    values = [
+        value
+        for name, value in head.get("Metadata", {}).items()
+        if name.lower() == "sha256"
+    ]
+    return values == [digest]
+
+
 class CheckpointStore:
     def __init__(self, config, output):
         validate_storage(config)
@@ -142,7 +158,11 @@ class CheckpointStore:
         self.client = r2_client()
         self.public_client = r2_client(public=True)
         endpoint = self.client.meta.endpoint_url
-        if self.public_client.meta.endpoint_url != endpoint:
+        if os.environ.get("GYMEMU_R2_TRANSPORT") == "external-s3":
+            # Local transport addresses differ by role. Receipts keep the public
+            # R2 account identity so existing uploads remain retryable.
+            endpoint = external_r2_origin()
+        elif self.public_client.meta.endpoint_url != endpoint:
             raise ValueError("Private and public R2 credentials must use the same account endpoint")
         # Fail before dataset loading or optimization when access is misconfigured.
         self.client.head_bucket(Bucket=self.bucket)
@@ -229,7 +249,7 @@ class CheckpointStore:
                     head = self.client.head_object(Bucket=self.bucket, Key=key)
                     if (
                         head["ContentLength"] != size
-                        or head.get("Metadata", {}).get("sha256") != digest
+                        or not _checksum_metadata_matches(head, digest)
                     ):
                         raise RuntimeError(
                             "R2 upload size or checksum metadata differs from local file"
@@ -261,7 +281,7 @@ class CheckpointStore:
             Config=TransferConfig(max_concurrency=2, use_threads=False),
         )
         head = self.public_client.head_object(Bucket=self.public_bucket, Key=key)
-        if head["ContentLength"] != size or head.get("Metadata", {}).get("sha256") != digest:
+        if head["ContentLength"] != size or not _checksum_metadata_matches(head, digest):
             raise RuntimeError("Public R2 upload size or checksum differs from local file")
         self.state["public_objects"][relative] = record
 

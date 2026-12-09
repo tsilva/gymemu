@@ -113,3 +113,7 @@ full recipe. Verify W&B and the R2 manifest before deleting a Pod. Training proc
 exit alone does not stop Pod billing; explicitly stop or terminate it after the
 artifacts are safe. Persistent storage still affects cost. Runpod provisioning and
 cost benchmarking are separate from Beast-3 verification.
+
+## License
+
+[MIT License](../../LICENSE).

@@ -131,6 +131,9 @@ def replay(tmp_path):
 
 
 def test_recorded_state_action_and_sparse_frame_ids_are_used_each_step(replay):
+    assert replay.state_comparison == {
+        "step": None, "action": None, "rows": [], "state_exact": None
+    }
     assert replay.episode.recorded_steps.tolist() == [2, 3, 4]
     assert replay.episode.source_frames.tolist() == [300, 80, 600]
     assert replay.episode.target_frames.tolist() == [80, 600, 90]
@@ -139,6 +142,16 @@ def test_recorded_state_action_and_sparse_frame_ids_are_used_each_step(replay):
     assert torch.equal(replay.model.sources[0], replay.episode.sources[:1])
     assert replay.target[0, 0, 0] == pytest.approx(80 / 255)
     assert replay.input_stack[0, 0, 0, 0] == pytest.approx(45 / 255)
+    comparison = replay.state_comparison
+    assert comparison["step"] == 2 and comparison["action"] == 2
+    assert [row["field"] for row in comparison["rows"]] == [
+        "Ball x", "Ball y", "Paddle x", "Bricks remaining", "Life loss"
+    ]
+    assert comparison["rows"][0]["recorded"] == 80
+    assert comparison["rows"][0]["predicted"] == 20
+    assert comparison["rows"][0]["delta"] == -60
+    assert comparison["rows"][-1]["match"]
+    assert np.all(replay.pixels()[:, 320:, 0] == 80)  # Absolute RGB error, not signed gray.
     replay.advance(2)
     assert replay.recorded_action == 0
     assert torch.equal(replay.model.sources[1], replay.episode.sources[1:2])
@@ -152,6 +165,8 @@ def test_false_terminal_does_not_stop_teacher_forcing_or_decode_placeholder(repl
     assert replay.predicted_terminal and not replay.target_terminal
     assert not replay.finished and replay.decoder.calls == 0
     assert replay.mse is None and replay.state_exact is False
+    assert [row["field"] for row in replay.state_comparison["rows"]] == ["Life loss"]
+    assert not replay.state_comparison["rows"][0]["match"]
     replay.model.stop = False
     replay.advance()
     assert torch.equal(replay.model.sources[1], replay.episode.sources[1:2])
@@ -161,6 +176,7 @@ def test_false_terminal_does_not_stop_teacher_forcing_or_decode_placeholder(repl
     assert "not scored" in replay.context_note
     replay.reset()
     assert replay.steps == 0 and replay.frame is None and not replay.finished
+    assert replay.state_comparison["rows"] == []
 
 
 def test_browser_session_seeks_and_reports_state_comparison(replay):
@@ -172,6 +188,8 @@ def test_browser_session_seeks_and_reports_state_comparison(replay):
     assert replay.steps == 2
     assert torch.equal(replay.model.sources[-1], replay.episode.sources[1:2])
     assert session.snapshot()["context_note"] == replay.context_note
+    assert session.snapshot()["state_comparison"]["step"] == 3
+    assert session.snapshot()["difference_mode"] == "absolute"
     session.control({"type": "seek", "position": 0})
     assert replay.steps == 0 and replay.frame is None
 

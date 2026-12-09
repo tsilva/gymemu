@@ -39,7 +39,7 @@ runner owns stages, evaluation, and run artifacts. Root scripts are entry points
   docs/approaches.md and research evidence in docs/history.md. Do not claim a finite
   frame history is fully observable or low pixel MSE guarantees playable rollouts.
 - For Medium research journey drafts, use
-  [draft-research-post-medium](/Users/tsilva/.codex/skills/draft-research-post-medium/SKILL.md).
+  [private-skills_draft-research-post-medium](/Users/tsilva/.agents/skills/private-skills_draft-research-post-medium/SKILL.md).
   Keep the article short, use simple English, and include a chronological table of
   all relevant experiments, observed results, and supported conclusions.
 - Use uv sync --frozen, maintain uv.lock, and preserve the seven-day package age gate

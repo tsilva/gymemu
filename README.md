@@ -44,7 +44,10 @@ uv run gymemu play-state --autoregressive
 ```
 
 The player opens paused in teacher-forcing mode. Space predicts from the recorded
-state and action, with Prediction, Original, and Diff panels. Select Autoregressive
+state and action. Ground truth and Dynamics prediction show the same target step;
+the narrow Absolute difference panel and Next state table show pixel and state errors.
+The table compares ball position, paddle position, remaining bricks, and life loss,
+with a separate result for all 117 state fields. Select Autoregressive
 for interactive play from the episode's starting state, using Left/Right/Space.
 Tab toggles continuous play and R resets. `--autoregressive` starts directly from
 the selected episode's complete recorded state. See
@@ -241,8 +244,9 @@ one-step validation improves to **99.6585%**, and completely exact sampled
 256-frame windows reach **55.49%**. These continued weights are saved separately;
 the published model remains unchanged.
 
-The [state-model status table](docs/state-model-status.md) lists each target,
-its model and inputs, measured accuracy, and remaining gaps.
+The [state-model research notes](docs/state-model-research.md) preserve the dated
+experiments, model inputs, checkpoint identities, measured accuracy, limitations,
+and proposed follow-ups through 2026-09-23.
 [Controller history probes](docs/training.md#inferring-controller-state-from-history)
 test whether observed paddle/action histories can recover those internal values.
 The [paddle dataset annotator](docs/training.md#paddle-controller-dataset-columns)
@@ -448,7 +452,7 @@ episodes with teacher forcing:
 uv run gymemu play runs/breakout-direct/best.pt --teacher-forcing
 ```
 
-The dashboard starts with Original, Prediction, and Diff widgets
+The RGB replay dashboard starts with Ground truth, Prediction, and Diff widgets
 from left to right. The signed RGB difference uses gray for zero,
 brighter channels for positive differences, and darker channels for negative ones.
 Every step uses recorded RGB history, executed actions, and any required auxiliary
@@ -731,3 +735,15 @@ It uses explicit spatial features and a small palette-classification MLP; HUD
 rendering and integration with dynamics playback remain outside this benchmark.
 The decoder is available on [Hugging Face](https://huggingface.co/tsilva/gymemu-breakout-state-decoder-fs1)
 with standalone PyTorch inference, validation metrics and reconstruction examples.
+
+Local R2 profiles now contain Infisical references; install its CLI and run
+`infisical login`. See [training credentials](docs/training.md) for the private
+and public profile formats. Explicit R2 environment variables remain a complete
+credential-set override.
+
+### Explicit external S3 transport
+
+Operators can select an external loopback S3 signing adapter for one invocation
+with `GYMEMU_R2_TRANSPORT=external-s3`; see [the transport contract](docs/external-s3.md).
+This is optional, supplies no credentials itself, and never discovers a personal
+runner or falls back to a local secret profile after failure.

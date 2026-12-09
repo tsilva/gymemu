@@ -46,6 +46,7 @@ class ReplayPlayer:
 
     mode = "teacher-forcing"
     comparison_labels = COMPARISON_LABELS
+    difference_mode = "signed"
 
     def __init__(self, model, config, device, frames, episodes, *, episode_id=None):
         self.model, self.config, self.device = model, config, device
@@ -123,12 +124,19 @@ class ReplayPlayer:
 
     def pixels(self):
         prediction = torch.zeros_like(self.target) if self.frame is None else self.frame
-        # Preserve the sign in RGB: [-1, 1] maps to [0, 1], with zero at neutral gray.
-        difference = (
-            torch.full_like(self.target, 0.5)
-            if self.frame is None
-            else 0.5 + 0.5 * (self.frame.float() - self.target.float())
-        )
+        if self.difference_mode == "absolute":
+            difference = (
+                torch.zeros_like(self.target)
+                if self.frame is None
+                else (self.frame.float() - self.target.float()).abs()
+            )
+        else:
+            # Preserve the sign in RGB: [-1, 1] maps to [0, 1], zero at neutral gray.
+            difference = (
+                torch.full_like(self.target, 0.5)
+                if self.frame is None
+                else 0.5 + 0.5 * (self.frame.float() - self.target.float())
+            )
         return (
             torch.cat([prediction, self.target, difference], dim=2)
             .permute(1, 2, 0)

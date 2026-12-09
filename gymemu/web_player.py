@@ -383,6 +383,8 @@ class PlaybackSession:
             "action_values": player.actions,
             "keymap": self.keymap,
             "mse": player.mse if self.replay else None,
+            "state_comparison": getattr(player, "state_comparison", None),
+            "difference_mode": getattr(player, "difference_mode", "signed"),
             "inference_ms": self.history_preview[2] if self.history_preview else self.inference_ms,
             "history": [self.history[step] for step in sorted(self.history)],
             "history_epoch": self.history_epoch,

@@ -365,26 +365,33 @@ checkpoints, source archives, and W&B. Store them in your secret manager or proc
 environment. The [.env.example](../.env.example) file lists the required names;
 environment files are not loaded automatically.
 
-On macOS, Gymemu can instead read a local `~/.config/gymemu/r2.toml` profile containing
-the account endpoint and references to credentials stored in Keychain. The profile
-contains no secret values and is not part of the repository or run artifacts:
+Gymemu can instead read a local `~/.config/gymemu/r2.toml` profile containing
+the account endpoint and references to credentials stored in Infisical. Install the Infisical CLI and run `infisical login`. Failed reads abort without
+fallback. The profile contains no secret values and is not part of the repository or run artifacts:
 
 ```toml
 endpoint_url = "https://ACCOUNT_ID.r2.cloudflarestorage.com"
 
-[keychain]
-account = "ACCOUNT_ID/gymemu"
-access_key_id = "eu.tsilva.gymemu.r2.access-key-id"
-secret_access_key = "eu.tsilva.gymemu.r2.secret-access-key"
+[infisical.access_key_id]
+project_id = "<gymemu-project-id>"
+secret_name = "ACCESS_KEY_ID"
+environment = "prod"
+path = "/"
+
+[infisical.secret_access_key]
+project_id = "<gymemu-project-id>"
+secret_name = "SECRET_ACCESS_KEY"
+environment = "prod"
+path = "/"
 ```
 
 `GYMEMU_R2_CONFIG` selects another profile path. If any of the three R2 environment
 variables is set, all three must be supplied; the client never mixes environment
-values with Keychain credentials. On remote training hosts, inject the three variables
+values with profile credentials. On remote training hosts, inject the three variables
 through the host's secret manager or process environment.
 
 The public token can use an analogous `~/.config/gymemu/public-r2.toml` profile.
-Use `GYMEMU_PUBLIC_R2_CONFIG` to choose another path. Its `keychain` references
+Use `GYMEMU_PUBLIC_R2_CONFIG` to choose another path. Its `infisical` references
 must point to the public token, not the private token. A local installation can
 therefore upload both buckets without putting secrets in the repository. The public
 token created for this installation expires on 2027-09-23.
@@ -671,9 +678,10 @@ below. History tiles use minimal spacing, overlaid top-left frame numbers,
 and no bottom caption. Older default arrangements migrate; custom placements remain. Header links open or focus
 the companion window in desktop mode, or a tab with `--no-browser`. Layout updates use BroadcastChannel with a storage-event fallback
 and ordered revisions, following Gradlab's workspace synchronization strategy.
-The comparison panels automatically fill the available height above the playbar in
-equal-width columns. All three reserve equal-height footers so the image viewports
-align; Original and Prediction footers are blank. Narrow screens stack the panels.
+The RGB comparison panels fill the available height above the playbar in
+equal-width columns. The state-dynamics replay gives Ground truth and Dynamics
+prediction wider columns, keeps Absolute difference narrow, and shows an aligned
+next-state table below them. Narrow screens stack the panels.
 Unused space around original, predicted, difference, and history frames uses the widget
 background color so black image pixels remain distinct from display padding.
 Diagnostic widgets can be dragged and resized. All widgets can be hidden or disabled. Hidden widgets
@@ -743,7 +751,7 @@ split, not row offsets. C cycles through episodes in ID order and wraps around.
 An unknown episode, incompatible image geometry, missing required state labels, or
 action outside the checkpoint vocabulary produces an error.
 
-The dashboard opens paused with the real initial frame in Original. Prediction and
+The dashboard opens paused with the real initial frame in Ground truth. Prediction and
 Diff show a pending message until the first prediction.
 Space predicts the next recorded transition, Tab toggles continuous
 play at 30 predictions per second, R restarts the current episode, and C selects
@@ -4611,12 +4619,16 @@ skipped; the timeline indexes eligible transitions. Use Playback settings to see
 the original recorded step, exact next-state agreement, and predicted/recorded
 life-loss flags.
 
-Original displays the recorded successor image, joined by frame ID. Prediction
-shows the decoded predicted state. Diff and RGB MSE compare full float32 RGB,
+Ground truth displays the recorded successor image, joined by frame ID. Dynamics
+prediction shows the decoded predicted state. Absolute difference shows pixel
+error; RGB MSE compares full float32 RGB,
 including the decoder's black HUD. Terminal targets do not score state agreement.
 If either side is terminal, RGB MSE is unavailable; predicted terminal placeholders
 are never decoded. Replay continues to the end of the selected recorded episode.
 This is inspection, not a new aggregate accuracy evaluation.
+The Next state table compares recorded and predicted ball x/y, paddle x, remaining
+bricks, and life loss for the selected transition. Its summary reports whether all
+117 nonterminal state fields match; terminal transitions show only life loss.
 
 ```bash
 uv run gymemu play-state --episode-id 6
