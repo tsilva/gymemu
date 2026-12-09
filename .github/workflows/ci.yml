@@ -19,12 +19,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+      - uses: tsilva/.github/.github/actions/setup-python-uv@aa93a1f3e7d45cc53bdbe13d0c818c5f379c0306
         with:
-          version: 0.11.13
           python-version: "3.13"
-          enable-cache: true
+          uv-python: "true"
+          working-directory: "${{ github.workspace }}"
+          uv-version: "0.11.13"
 
       - name: Verify lock and install dependencies
         run: |
