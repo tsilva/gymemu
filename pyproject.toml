@@ -24,7 +24,7 @@ monitoring = ["wandb-workspaces>=0.4.5,<0.5"]
 dev = ["pytest>=8,<10", "ruff>=0.12,<1"]
 
 [tool.uv]
-exclude-newer = "7 days"
+exclude-newer = "24 hours"
 constraint-dependencies = [
     "aiohttp>=3.14.3",
     "click>=8.3.3",

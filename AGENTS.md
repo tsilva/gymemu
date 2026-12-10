@@ -42,7 +42,7 @@ runner owns stages, evaluation, and run artifacts. Root scripts are entry points
   [private-skills_draft-research-post-medium](/Users/tsilva/.agents/skills/private-skills_draft-research-post-medium/SKILL.md).
   Keep the article short, use simple English, and include a chronological table of
   all relevant experiments, observed results, and supported conclusions.
-- Use uv sync --frozen, maintain uv.lock, and preserve the seven-day package age gate
+- Use uv sync --frozen, maintain uv.lock, and preserve the 24-hour package age gate
   and bad-package constraints. Do not add alternate indexes.
 - Keep generated datasets, runs, checkpoints, and diagnostics ignored. Never commit credentials.
 - Run uv run pytest, uv run ruff check ., and a bounded train/play smoke for changes

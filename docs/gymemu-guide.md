@@ -258,16 +258,16 @@ Install [uv](https://docs.astral.sh/uv/), then run:
 git clone https://github.com/tsilva/gymemu.git
 cd gymemu
 uv sync --frozen
-uv tool install . --editable --exclude-newer "7 days"
+uv tool install . --editable --exclude-newer "24 hours"
 gymemu --help
 ```
 
 The editable install adds `gymemu` to your shell. Use `gymemu train`, `gymemu play`,
 and `gymemu compare` from any directory. Use absolute dataset/checkpoint paths when
-working elsewhere. `uv tool install . --exclude-newer "7 days"` installs a self-contained copy.
+working elsewhere. `uv tool install . --exclude-newer "24 hours"` installs a self-contained copy.
 `uv sync` updates the checkout's `.venv`, while the installed `gymemu` command uses
 its own uv tool environment. After pulling a change that adds dependencies, refresh
-the installed command with `uv tool install . --editable --reinstall --exclude-newer "7 days"`.
+the installed command with `uv tool install . --editable --reinstall --exclude-newer "24 hours"`.
 Alternatively, run `uv run gymemu play` from the checkout to use `.venv` directly.
 The original `python train.py` and other repository scripts remain supported.
 
