@@ -132,7 +132,10 @@ def replay(tmp_path):
 
 def test_recorded_state_action_and_sparse_frame_ids_are_used_each_step(replay):
     assert replay.state_comparison == {
-        "step": None, "action": None, "rows": [], "state_exact": None
+        "step": None,
+        "action": None,
+        "rows": [],
+        "state_exact": None,
     }
     assert replay.episode.recorded_steps.tolist() == [2, 3, 4]
     assert replay.episode.source_frames.tolist() == [300, 80, 600]
@@ -145,7 +148,11 @@ def test_recorded_state_action_and_sparse_frame_ids_are_used_each_step(replay):
     comparison = replay.state_comparison
     assert comparison["step"] == 2 and comparison["action"] == 2
     assert [row["field"] for row in comparison["rows"]] == [
-        "Ball x", "Ball y", "Paddle x", "Bricks remaining", "Life loss"
+        "Ball x",
+        "Ball y",
+        "Paddle x",
+        "Bricks remaining",
+        "Life loss",
     ]
     assert comparison["rows"][0]["recorded"] == 80
     assert comparison["rows"][0]["predicted"] == 20

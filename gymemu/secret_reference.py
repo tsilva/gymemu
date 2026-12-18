@@ -1,4 +1,5 @@
 """Read a single explicitly scoped Infisical secret; suppress provider output."""
+
 from __future__ import annotations
 
 import re
@@ -18,7 +19,10 @@ class InfisicalReference:
     @classmethod
     def parse(cls, value: object) -> InfisicalReference:
         if not isinstance(value, Mapping) or set(value) - {
-            "project_id", "secret_name", "environment", "path"
+            "project_id",
+            "secret_name",
+            "environment",
+            "path",
         }:
             raise ValueError("Invalid Infisical reference")
         try:
@@ -39,12 +43,28 @@ def read_secret(reference: InfisicalReference) -> str | None:
     try:
         result = subprocess.run(
             [
-                "infisical", "secrets", "get", reference.secret_name, "--plain",
-                "--projectId", reference.project_id, "--env", reference.environment,
-                "--path", reference.path, "--domain", "https://app.infisical.com",
-                "--expand=false", "--include-imports=false", "--silent", "--telemetry=false",
+                "infisical",
+                "secrets",
+                "get",
+                reference.secret_name,
+                "--plain",
+                "--projectId",
+                reference.project_id,
+                "--env",
+                reference.environment,
+                "--path",
+                reference.path,
+                "--domain",
+                "https://app.infisical.com",
+                "--expand=false",
+                "--include-imports=false",
+                "--silent",
+                "--telemetry=false",
             ],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=60,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired):

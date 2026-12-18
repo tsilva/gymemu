@@ -116,11 +116,7 @@ def _write_json(path, value):
 def _checksum_metadata_matches(head, digest):
     # HTTP intermediaries may change header casing. Botocore preserves the
     # suffix casing of x-amz-meta-* in its Metadata mapping.
-    values = [
-        value
-        for name, value in head.get("Metadata", {}).items()
-        if name.lower() == "sha256"
-    ]
+    values = [value for name, value in head.get("Metadata", {}).items() if name.lower() == "sha256"]
     return values == [digest]
 
 
@@ -247,9 +243,8 @@ class CheckpointStore:
                         Config=TransferConfig(max_concurrency=2, use_threads=False),
                     )
                     head = self.client.head_object(Bucket=self.bucket, Key=key)
-                    if (
-                        head["ContentLength"] != size
-                        or not _checksum_metadata_matches(head, digest)
+                    if head["ContentLength"] != size or not _checksum_metadata_matches(
+                        head, digest
                     ):
                         raise RuntimeError(
                             "R2 upload size or checksum metadata differs from local file"

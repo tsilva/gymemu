@@ -1,6 +1,6 @@
-import json
 import hashlib
 import io
+import json
 import os
 import sys
 from types import SimpleNamespace
