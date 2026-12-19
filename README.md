@@ -7,6 +7,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/tsilva/gymemu/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/tsilva/gymemu/ci.yml?branch=main&amp;label=CI" alt="CI workflow status on main" /></a>
   <a href="https://github.com/tsilva/gymemu/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%E2%80%933.13-blue" alt="Python 3.11–3.13" /></a>
   <a href="https://github.com/tsilva/gymemu/blob/main/LICENSE"><img src="https://img.shields.io/github/license/tsilva/gymemu" alt="MIT license" /></a>
 </p>
