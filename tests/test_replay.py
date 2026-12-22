@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 import torch
-from PIL import Image
 
 from gymemu.data import Episode, Frames, read_episodes
+from gymemu.images import decode_rgb
 from gymemu.player import handle_key
 from gymemu.replay import ReplayPlayer, load_replay
 from play import main
@@ -142,10 +142,10 @@ def test_replay_headless_without_start_scene(snapshot, tmp_path, monkeypatch, ca
         ]
     )
     assert len(spy.calls) == 2
-    with Image.open(output) as image:
-        assert image.size == (51, 57)
-        assert np.all(np.asarray(image)[36:, 17:34] == 60)
-        assert np.all(np.asarray(image)[36:, 34:] == 225)
+    image = decode_rgb(output.read_bytes())
+    assert image.shape == (57, 51, 3)
+    assert np.all(image[36:, 17:34] == 60)
+    assert np.all(image[36:, 34:] == 225)
     assert "RGB MSE" in capsys.readouterr().out
 
 

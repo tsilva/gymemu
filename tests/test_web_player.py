@@ -1,5 +1,4 @@
 import base64
-import io
 import json
 import threading
 import time
@@ -9,8 +8,8 @@ from urllib.request import Request, urlopen
 import numpy as np
 import pytest
 import torch
-from PIL import Image
 
+from gymemu.images import decode_rgb
 from gymemu.player import Player, handle_key
 from gymemu.replay import ReplayPlayer, load_replay
 from gymemu.web_player import PlaybackSession, dashboard_urls, make_server
@@ -90,7 +89,7 @@ def test_replay_seek_select_atomic_images_and_history(snapshot):
     s.publish()
     current = s.read()
     assert current["step"] == current["history"][-1]["step"] == 2
-    pixels = Image.open(io.BytesIO(base64.b64decode(current["images"]["original"].split(",")[1])))
+    pixels = decode_rgb(base64.b64decode(current["images"]["original"].split(",")[1]))
     assert np.all(np.asarray(pixels) == 30)
     s.control({"type": "play"})
     assert not player.continuous

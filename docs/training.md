@@ -229,6 +229,10 @@ from the reference; compare rollout quality after training. See
 
 ## Weights & Biases
 
+Headless OpenCV decodes recorded RGB frames and writes lossless PNG diagnostics.
+The W&B integration registers the encoded PNG directly. After upgrading the SDK,
+run the offline media test in `tests/test_tracking.py` to verify its file serializer.
+
 W&B tracking defaults to `wandb.mode=online`. Set `wandb.mode=disabled` to turn it off.
 The disabled path
 does not initialize or import the SDK, require credentials, or create W&B files.

@@ -10,12 +10,13 @@ import json
 from collections import Counter
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
-from PIL import Image, ImageDraw
 
 from gymemu.data import Frames
+from gymemu.images import decode_rgb, label_rgb, save_rgb
 
 
 def candidates(root, per_shard, heldout_offset=0):
@@ -106,22 +107,22 @@ def extract(rgb, geometry):
 
 def panel(rgb, grid, geometry, title, subtitle):
     """Data diagnostic: untouched nearest-neighbor RGB alongside extracted cells."""
-    canvas = Image.new("RGB", (730, 705), "#161a23")
-    draw = ImageDraw.Draw(canvas)
-    draw.text((12, 10), title, fill="white")
-    draw.text((12, 28), subtitle, fill="#c2cbdb")
-    canvas.paste(Image.fromarray(rgb).resize((480, 630), Image.Resampling.NEAREST), (10, 55))
+    canvas = np.full((705, 730, 3), (22, 26, 35), np.uint8)
+    label_rgb(canvas, (12, 10), title)
+    label_rgb(canvas, (12, 28), subtitle, (194, 203, 219))
+    canvas[55:685, 10:490] = cv2.resize(rgb, (480, 630), interpolation=cv2.INTER_NEAREST)
     for r, band in enumerate(geometry["bands"]):
         for c in range(geometry["columns"]):
             value = grid[r, c]
-            color = tuple(band["color"]) if value == 1 else "#080b11"
+            color = band["color"] if value == 1 else (8, 11, 17)
             if value == -1:
-                color = "#ffffff"
+                color = (255, 255, 255)
             x, y = 505 + c * 12, 225 + r * 25
-            draw.rectangle((x, y, x + 10, y + 21), fill=color, outline="#647080")
-    draw.text((505, 390), "Colored: present", fill="white")
-    draw.text((505, 408), "Dark: absent", fill="white")
-    draw.text((505, 426), "White: uncertain", fill="white")
+            canvas[y : y + 22, x : x + 11] = (100, 112, 128)
+            canvas[y + 1 : y + 21, x + 1 : x + 10] = color
+    label_rgb(canvas, (505, 390), "Colored: present")
+    label_rgb(canvas, (505, 408), "Dark: absent")
+    label_rgb(canvas, (505, 426), "White: uncertain")
     return canvas
 
 
@@ -140,10 +141,11 @@ def write_report(summary, output):
         for e in summary["examples"]
         if e["title"] == title and e["available"]
     ]
-    contact = Image.new("RGB", (1460, 705 * ((len(cases) + 1) // 2)), "#161a23")
+    contact = np.full((705 * ((len(cases) + 1) // 2), 1460, 3), (22, 26, 35), np.uint8)
     for i, case in enumerate(cases):
-        contact.paste(Image.open(output / case["file"]), (730 * (i % 2), 705 * (i // 2)))
-    contact.save(output / "contact-sheet.png")
+        x, y = 730 * (i % 2), 705 * (i // 2)
+        contact[y : y + 705, x : x + 730] = decode_rgb((output / case["file"]).read_bytes())
+    save_rgb(output / "contact-sheet.png", contact)
     lines = [
         "# Deterministic brick-grid prototype",
         "",
@@ -364,7 +366,7 @@ def main():
             f"recorded {o['recorded_bricks']}"
         )
         filename = f"case-{len(examples):02d}.png"
-        panel(rgb(rows[i]), grids[i], geometry, title, subtitle).save(args.output / filename)
+        save_rgb(args.output / filename, panel(rgb(rows[i]), grids[i], geometry, title, subtitle))
         examples.append(
             dict(
                 title=title,

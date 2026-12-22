@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import copy
-import io
 import json
 import mimetypes
 import queue
@@ -18,8 +17,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 import torch
-from PIL import Image
 
+from gymemu.images import encode_rgb
 from gymemu.play_dev_assets import PlayerDevAssets, development_page, source_checkout_root
 from gymemu.player import PLAYBACK_FPS, handle_key
 from gymemu.replay import ReplayPlayer
@@ -45,9 +44,9 @@ def dashboard_urls(player_url):
 
 
 def png(pixels):
-    buffer = io.BytesIO()
-    Image.fromarray(pixels).save(buffer, format="PNG", compress_level=1)
-    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+    return "data:image/png;base64," + base64.b64encode(encode_rgb(pixels, compression=1)).decode(
+        "ascii"
+    )
 
 
 class PlaybackSession:

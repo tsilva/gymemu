@@ -1,4 +1,3 @@
-import io
 import json
 import subprocess
 import sys
@@ -7,10 +6,10 @@ from pathlib import Path
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
-from PIL import Image
 
 from gymemu.brick_labels import COLORS
 from gymemu.cache import build_cache
+from gymemu.images import encode_rgb
 
 
 def test_additive_dataset_augmentation_alignment_and_initial_flags(tmp_path):
@@ -25,9 +24,8 @@ def test_additive_dataset_augmentation_alignment_and_initial_flags(tmp_path):
     images = []
     # IDs deliberately differ from storage offsets and storage order.
     for fid, rgb in [(700, damaged), (100, partial), (300, full)]:
-        stream = io.BytesIO()
-        Image.fromarray(rgb).save(stream, format="PNG")
-        images.append(dict(frame_id=fid, image=dict(bytes=stream.getvalue(), path=None)))
+        stream = encode_rgb(rgb)
+        images.append(dict(frame_id=fid, image=dict(bytes=stream, path=None)))
     (root / "frames/assets").mkdir(parents=True)
     pq.write_table(pa.Table.from_pylist(images), root / "frames/assets/00000.parquet")
     for split, eid, ids, counts in [

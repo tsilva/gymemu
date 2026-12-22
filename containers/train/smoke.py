@@ -1,7 +1,6 @@
 """Bounded training, reload and playback proof using the installed container runtime."""
 
 import argparse
-import io
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,11 +9,11 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import torch
-from PIL import Image
 
 from gymemu.checkpoints import load_model
 from gymemu.config import compose_config
 from gymemu.engine import train
+from gymemu.images import encode_rgb
 from gymemu.research import load_goal
 from gymemu.scenes import load_scene
 from play import Player
@@ -28,10 +27,9 @@ def fixture(root):
 
     frames = []
     for frame_id in (60, 20, 40, 10, 50, 30):
-        buffer = io.BytesIO()
         pixels = np.full((21, 17, 3), frame_id, dtype=np.uint8)
-        Image.fromarray(pixels).save(buffer, format="PNG")
-        frames.append({"frame_id": frame_id, "image": {"bytes": buffer.getvalue(), "path": None}})
+        buffer = encode_rgb(pixels)
+        frames.append({"frame_id": frame_id, "image": {"bytes": buffer, "path": None}})
     write("frames", "assets", frames)
     for split, eid, ids in (("train", 1, [10, 20, 30]), ("heldout", 2, [40, 50, 60])):
         write("episodes", split, [{"episode_id": eid, "initial_frame_id": ids[0], "length": 2}])

@@ -1,4 +1,3 @@
-import io
 import json
 from pathlib import Path
 
@@ -8,13 +7,13 @@ import pytest
 import torch
 from conftest import write
 from omegaconf import OmegaConf
-from PIL import Image
 
 from gymemu.approaches import build_approach
 from gymemu.ball_regions import ball_region_mask
 from gymemu.checkpoints import load_model
 from gymemu.config import compose_config
 from gymemu.engine import train
+from gymemu.images import encode_rgb
 from gymemu.scenes import load_scene
 from play import Player
 
@@ -139,9 +138,8 @@ def test_train_reload_metrics_and_generated_playback(snapshot, tmp_path, recipe,
     for index, row in enumerate(rows):
         frame = np.zeros((21, 17, 3), dtype=np.uint8)
         frame[5:9, index + 3 : index + 5] = [200, 72, 72]
-        buffer = io.BytesIO()
-        Image.fromarray(frame).save(buffer, format="PNG")
-        row["image"] = {"bytes": buffer.getvalue(), "path": None}
+        buffer = encode_rgb(frame)
+        row["image"] = {"bytes": buffer, "path": None}
     write(snapshot, "frames", "assets", rows)
     cfg = compose_config([f"recipe={recipe}", "experiment=smoke"])
     cfg.game.dataset = str(snapshot)

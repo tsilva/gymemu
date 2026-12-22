@@ -27,6 +27,30 @@ def validate_tracking(config):
         project_name(config)
 
 
+def _probe_png(path, caption):
+    """Send an already encoded diagnostic through W&B's file-backed image serializer."""
+    import wandb
+
+    from gymemu.images import decode_rgb
+
+    class ProbePNG(wandb.Image):
+        # The SDK normally opens even completed PNG files with Pillow for their size.
+        # Keep its file registration and serialization, but supply the dimensions here.
+        def _initialize_from_path(self, filename):
+            raw = path.read_bytes()
+            if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+                raise ValueError("Expected a PNG diagnostic")
+            self._height, self._width = decode_rgb(raw).shape[:2]
+            self.format = "png"
+            self._set_file(filename, is_tmp=False)
+
+        @property
+        def image(self):
+            return None
+
+    return ProbePNG(str(path), caption=caption)
+
+
 class Tracker:
     def __init__(self, run=None):
         self.run = run
@@ -39,10 +63,8 @@ class Tracker:
         if self.run is not None:
             payload = dict(metrics)
             if media_path is not None and media_path.exists():
-                import wandb
-
-                payload["probe/frames"] = wandb.Image(
-                    str(media_path),
+                payload["probe/frames"] = _probe_png(
+                    media_path,
                     caption=(
                         "Target above prediction. Rows are fixed starts; columns advance in time."
                     ),

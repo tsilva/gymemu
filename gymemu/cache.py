@@ -1,7 +1,6 @@
 """Verified lossless LZ4 frame cache; source Parquet files remain unchanged."""
 
 import hashlib
-import io
 import json
 import multiprocessing
 import time
@@ -11,7 +10,8 @@ from pathlib import Path
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
-from PIL import Image
+
+from gymemu.images import decode_rgb
 
 
 def file_hash(path):
@@ -36,10 +36,7 @@ def _convert(task):
     shape = None
     for value in data["image"]:
         image = value.as_py()
-        with Image.open(io.BytesIO(image["bytes"])) as decoded:
-            if decoded.mode != "RGB":
-                raise ValueError("Expected RGB images")
-            pixels = np.asarray(decoded).transpose(2, 0, 1).copy()
+        pixels = decode_rgb(image["bytes"]).transpose(2, 0, 1).copy()
         if shape is not None and tuple(pixels.shape) != shape:
             raise ValueError("All images must have the same dimensions")
         shape = tuple(pixels.shape)

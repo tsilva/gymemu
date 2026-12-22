@@ -1,5 +1,4 @@
 import copy
-import io
 import json
 
 import numpy as np
@@ -7,9 +6,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 import torch
-from PIL import Image
 
 from gymemu.config import CONFIG_DIR
+from gymemu.images import encode_rgb
 from gymemu.models.state_renderer import StateRenderer
 from gymemu.state_data import FIELDS
 from gymemu.state_hidden_context import PaddleController
@@ -117,9 +116,8 @@ def replay(tmp_path):
     )
     images = []
     for i in [750, 90, 600, 80, 300, 40, 500]:
-        buf = io.BytesIO()
-        Image.new("RGB", (160, 210), (i % 255, 0, 0)).save(buf, format="PNG")
-        images.append({"frame_id": i, "image": {"bytes": buf.getvalue()}})
+        buf = encode_rgb(np.full((210, 160, 3), (i % 255, 0, 0), np.uint8))
+        images.append({"frame_id": i, "image": {"bytes": buf}})
     write("trajectories/published/frames/assets/00000.parquet", images)
     (tmp_path / publication).write_text(json.dumps({"tables": {"frames/assets/00000.parquet": {}}}))
     config = dict(

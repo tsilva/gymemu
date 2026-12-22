@@ -5,9 +5,9 @@ from pathlib import Path
 
 import torch
 from omegaconf import OmegaConf
-from PIL import Image
 
 from gymemu.config import CONFIG_DIR
+from gymemu.images import save_rgb
 from gymemu.runtime import device_for, positive
 from gymemu.state_playback import StatePlayback, load_component, load_source
 from gymemu.state_replay import load_state_episode, load_state_replay
@@ -107,7 +107,7 @@ def main(argv=None):
                 if player.finished:
                     break
             args.output.parent.mkdir(parents=True, exist_ok=True)
-            Image.fromarray(player.pixels()).save(args.output)
+            save_rgb(args.output, player.pixels())
             print(f"Steps={player.steps}, finished={player.finished}: {args.output.resolve()}")
             if args.teacher_forcing:
                 print(player.context_note)

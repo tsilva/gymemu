@@ -6,10 +6,11 @@ import argparse
 from copy import copy
 from pathlib import Path
 
-from PIL import Image
+import numpy as np
 
 from gymemu.catalog import run_directory
 from gymemu.checkpoints import load_model
+from gymemu.images import label_rgb, save_rgb
 from gymemu.player import Player, default_bindings
 from gymemu.replay import load_replay
 from gymemu.runtime import device_for, positive
@@ -293,17 +294,14 @@ def main(argv=None):
             if player.finished:
                 break
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        from PIL import ImageDraw
-
-        pixels = Image.fromarray(player.pixels())
-        result = Image.new("RGB", (pixels.width, pixels.height + 36), (20, 20, 20))
-        result.paste(pixels, (0, 36))
-        draw = ImageDraw.Draw(result)
-        panel_width = pixels.width // len(player.comparison_labels)
+        pixels = player.pixels()
+        result = np.full((pixels.shape[0] + 36, pixels.shape[1], 3), 20, dtype=np.uint8)
+        result[36:] = pixels
+        panel_width = pixels.shape[1] // len(player.comparison_labels)
         for index, label in enumerate(player.comparison_labels):
-            draw.text((index * panel_width + 2, 2), label, fill="white")
-        draw.text((2 * panel_width + 2, 18), "Gray=0; brighter +; darker -", fill="white")
-        result.save(args.output)
+            label_rgb(result, (index * panel_width + 2, 2), label)
+        label_rgb(result, (2 * panel_width + 2, 18), "Gray=0; brighter +; darker -")
+        save_rgb(args.output, result)
         print(f"{player.start_name} | {player.status()} | {player.comparison_label()}")
         print(f"Saved comparison: {args.output.resolve()}")
         return
@@ -312,7 +310,7 @@ def main(argv=None):
             if value.strip():
                 player.advance(int(value))
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        Image.fromarray(player.pixels()).save(args.output)
+        save_rgb(args.output, player.pixels())
         print(
             f"Initialized={player.frame is not None}, action steps={player.steps}: "
             f"{args.output.resolve()}"

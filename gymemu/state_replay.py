@@ -1,6 +1,5 @@
 """Teacher forcing for the published frameskip-1 state contract and recorded RGB."""
 
-import io
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,9 +9,9 @@ import numpy as np
 import pyarrow.parquet as pq
 import torch
 from huggingface_hub import hf_hub_download
-from PIL import Image
 
 from gymemu.config import CONFIG_DIR
+from gymemu.images import decode_rgb
 from gymemu.replay import ReplayPlayer
 from gymemu.state_data import FIELDS, decode_labels
 from gymemu.state_hidden_context import PaddleController
@@ -242,10 +241,9 @@ class RecordedImages:
         self.images = images
 
     def get(self, frame_id):
-        with Image.open(io.BytesIO(self.images[int(frame_id)])) as image:
-            if image.mode != "RGB" or image.size != (160, 210):
-                raise ValueError("Expected recorded 160x210 RGB frames")
-            pixels = np.asarray(image).copy()
+        pixels = decode_rgb(self.images[int(frame_id)])
+        if pixels.shape != (210, 160, 3):
+            raise ValueError("Expected recorded 160x210 RGB frames")
         return torch.from_numpy(pixels).permute(2, 0, 1).float() / 255
 
 

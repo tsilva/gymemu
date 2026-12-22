@@ -4,9 +4,9 @@ from contextlib import contextmanager
 
 import numpy as np
 import torch
-from PIL import Image
 
 from gymemu.ball_regions import ball_region_mask
+from gymemu.images import save_rgb
 
 
 @contextmanager
@@ -370,5 +370,5 @@ class RolloutProbe:
             ]
             pixels = (torch.cat(pictures, dim=1).permute(1, 2, 0).numpy() * 255).astype(np.uint8)
             media_path.parent.mkdir(parents=True, exist_ok=True)
-            Image.fromarray(pixels).save(media_path)
+            save_rgb(media_path, pixels)
         return metrics

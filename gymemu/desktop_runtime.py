@@ -14,6 +14,32 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+
+def _write_icon(source: Path, destination: Path) -> None:
+    import subprocess
+
+    import cv2
+    import numpy as np
+
+    icon = cv2.imdecode(np.frombuffer(source.read_bytes(), np.uint8), cv2.IMREAD_UNCHANGED)
+    if icon is None:
+        raise ValueError("Invalid viewer icon")
+    with tempfile.TemporaryDirectory() as temporary:
+        icons = Path(temporary) / "viewer.iconset"
+        icons.mkdir()
+        for size in (16, 32, 128, 256, 512):
+            for scale, suffix in ((1, ""), (2, "@2x")):
+                edge = size * scale
+                resized = cv2.resize(icon, (edge, edge), interpolation=cv2.INTER_AREA)
+                ok, png = cv2.imencode(".png", resized)
+                if not ok:
+                    raise ValueError("Cannot encode viewer icon")
+                (icons / f"icon_{size}x{size}{suffix}.png").write_bytes(png.tobytes())
+        subprocess.run(
+            ["/usr/bin/iconutil", "-c", "icns", "-o", str(destination), str(icons)], check=True
+        )
+
+
 VERSION = "6.9.0"
 ARCHIVE_SHA256 = "ff33dd68979cffc36e4e7e73d1bab4cbcdf2c036aad72ca32876fde51a32df14"
 ARCHIVE_URL = (
@@ -65,10 +91,7 @@ def viewer_executable(role: str) -> Path:
         with tempfile.TemporaryDirectory(dir=root, prefix="install-") as temporary:
             staged = Path(temporary) / destination.name
             shutil.copytree(executable.parents[2], staged)
-            from PIL import Image
-
-            with Image.open(icon_path) as icon:
-                icon.save(staged / "Contents/Resources/Gymemu.icns", format="ICNS")
+            _write_icon(icon_path, staged / "Contents/Resources/Gymemu.icns")
             info_path = staged / "Contents/Info.plist"
             info = plistlib.loads(info_path.read_bytes())
             info.update(
@@ -136,13 +159,10 @@ def runtime_executable() -> Path:
             output.chmod(0o755)
             shutil.copyfile(ASSETS / "NEUTRALINO_LICENSE.txt", staged / "LICENSE.txt")
             if sys.platform == "darwin":
-                from PIL import Image
-
                 contents = output.parent.parent
                 resources = contents / "Resources"
                 resources.mkdir()
-                with Image.open(ASSETS / "player.png") as icon:
-                    icon.save(resources / "Gymemu.icns", format="ICNS")
+                _write_icon(ASSETS / "player.png", resources / "Gymemu.icns")
                 (contents / "Info.plist").write_bytes(
                     plistlib.dumps(
                         {

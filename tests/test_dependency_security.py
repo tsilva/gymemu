@@ -10,7 +10,7 @@ import pytest
     [
         ("click", (8, 3, 3)),
         ("idna", (3, 15)),
-        ("pillow", (12, 3, 0)),
+        ("opencv-python-headless", (4, 13, 0)),
         ("pygments", (2, 20, 0)),
         ("torch", (2, 13, 0)),
     ],

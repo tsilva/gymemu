@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import json
 from dataclasses import dataclass
 from functools import lru_cache
@@ -13,8 +12,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import torch
 from huggingface_hub import HfApi, snapshot_download
-from PIL import Image
 from torch.utils.data import Dataset
+
+from gymemu.images import decode_rgb
 
 DEFAULT_DATASET = "tsilva/gradlab-breakout-trajectories"
 DEFAULT_REVISION = "b8091d248295eb5135011dd9b943c75f4a7d50be"
@@ -77,10 +77,7 @@ class Frames:
             value = value.as_py()
             if not value["bytes"]:
                 raise ValueError("Expected an embedded image, not an external image path")
-            with Image.open(io.BytesIO(value["bytes"])) as image:
-                if image.mode != "RGB":
-                    raise ValueError("Expected RGB images")
-                pixels = np.asarray(image).copy()
+            pixels = decode_rgb(value["bytes"])
             result = torch.from_numpy(pixels).permute(2, 0, 1)
         if not self.compact:
             result = result.float().div_(255)
