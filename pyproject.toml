@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-monitoring = ["wandb-workspaces>=0.4.5,<0.5"]
+monitoring = ["wandb-workspaces>=0.4.5,<0.6"]
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.12,<1"]
